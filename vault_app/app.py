@@ -1,7 +1,10 @@
 import os, io, csv, json, base64, sqlite3, secrets, time, hashlib, hmac
 from datetime import datetime, timezone, timedelta
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, g, abort, Response
+from flask import (
+    Flask, render_template, request, redirect, url_for,
+    session, flash, g, abort, Response, send_from_directory
+)
 from werkzeug.security import generate_password_hash, check_password_hash
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM, ChaCha20Poly1305
@@ -24,7 +27,12 @@ def load_or_create_secret():
         f.write(new_secret)
     return new_secret
 
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=os.path.join(APP_DIR, "templates"),
+    static_folder=os.path.join(APP_DIR, "static"),
+    static_url_path="/static"
+)
 app.secret_key = load_or_create_secret()
 app.config.update(
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,
@@ -69,13 +77,8 @@ app.jinja_env.globals["csrf_token"] = get_csrf_token
 def csrf_protect():
     if request.method == "POST":
         token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
-        origin = request.headers.get("Origin") or request.headers.get("Referer", "")
-        same_host = request.host in origin if origin else True
-        if token:
-            if not hmac.compare_digest(token, session.get("_csrf_token", "")):
-                abort(403, description="Invalid CSRF token.")
-        elif not same_host:
-            abort(403, description="Cross-site POST request blocked.")
+        if not token or not hmac.compare_digest(token, session.get("_csrf_token", "")):
+            abort(403, description="Invalid or missing CSRF token.")
 
 @app.after_request
 def set_security_headers(response):
@@ -331,6 +334,7 @@ def setup():
                 flash("Setup complete. Please sign in.", "success")
                 return redirect(url_for("login"))
             except sqlite3.IntegrityError:
+                db().rollback()
                 flash("That username is already in use.", "error")
     return render_template("setup.html")
 
@@ -405,8 +409,10 @@ def records():
                 audit(session["username"], "RECORD_ENCRYPTED", f"Encrypted record under isolated user KEK: {label}")
                 flash("Record encrypted with your personal vault key and saved.", "success")
             except ValueError as e:
+                db().rollback()
                 flash(str(e), "error")
             except Exception:
+                db().rollback()
                 flash("Encryption failed due to an internal vault error.", "error")
         return redirect(url_for("records"))
 
@@ -505,8 +511,10 @@ def users():
                 audit(session["username"], "USER_CREATED", f"Created {role} account with isolated KEK: {username}")
                 flash("User account and isolated key bundle created.", "success")
             except ValueError as e:
+                db().rollback()
                 flash(str(e), "error")
             except sqlite3.IntegrityError:
+                db().rollback()
                 flash("Username already exists.", "error")
     rows = db().execute("SELECT id,username,role FROM users ORDER BY id").fetchall()
     return render_template("users.html", users=rows, roles=ROLES)
@@ -660,7 +668,13 @@ def evaluation():
     results = db().execute("SELECT * FROM benchmark_results ORDER BY id DESC LIMIT 9").fetchall()
     return render_template("evaluation.html", results=results)
 
-# --- CSV Export Routes for Chapter 4 & Compliance Reporting ---
+# --- CSV Export Routes with Formula-Injection Neutralization ---
+def sanitize_csv_cell(value):
+    text = str(value) if value is not None else ""
+    if text.lstrip("\t\r ").startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
 @app.route("/export/benchmarks")
 @login_required
 @role_required("Security Administrator", "Compliance Auditor")
@@ -670,7 +684,7 @@ def export_benchmarks():
     writer = csv.writer(output)
     writer.writerow(["ID", "Algorithm", "Runs", "Payload_Bytes", "Avg_Latency_ms", "Median_Latency_ms", "Throughput_MBps", "Timestamp_UTC"])
     for r in rows:
-        writer.writerow([r["id"], r["algorithm"], r["runs"], r["payload_bytes"],
+        writer.writerow([r["id"], sanitize_csv_cell(r["algorithm"]), r["runs"], r["payload_bytes"],
                          round(r["avg_ms"], 4), round(r["median_ms"], 4), round(r["throughput_mbps"], 2), r["created_at"]])
     audit(session["username"], "EXPORT_BENCHMARKS", "Downloaded empirical benchmark CSV report")
     return Response(output.getvalue(), mimetype="text/csv",
@@ -685,7 +699,15 @@ def export_audit():
     writer = csv.writer(output)
     writer.writerow(["ID", "Actor", "Action", "Detail", "Previous_SHA256", "Entry_SHA256", "Timestamp_UTC"])
     for r in rows:
-        writer.writerow([r["id"], r["actor"], r["action"], r["detail"], r["prev_hash"], r["entry_hash"], r["created_at"]])
+        writer.writerow([
+            r["id"],
+            sanitize_csv_cell(r["actor"]),
+            sanitize_csv_cell(r["action"]),
+            sanitize_csv_cell(r["detail"]),
+            r["prev_hash"],
+            r["entry_hash"],
+            r["created_at"]
+        ])
     audit(session["username"], "EXPORT_AUDIT", "Downloaded hash-chained NDPA/GAID audit report")
     return Response(output.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=nsuk_vault_audit_chain.csv"})
@@ -731,6 +753,11 @@ def security_checks():
 def health():
     return {"status": "ok", "application": "Encrypted Personal Data Vault", "mode": "research prototype"}
 
+@app.route("/static/<path:filename>")
+def custom_static(filename):
+    return send_from_directory(os.path.join(APP_DIR, "static"), filename)
+
+# Ensure database tables and triggers exist regardless of how the server is launched
 init_db()
 
 if __name__ == "__main__":
