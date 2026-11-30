@@ -73,6 +73,14 @@ def get_csrf_token():
 
 app.jinja_env.globals["csrf_token"] = get_csrf_token
 
+def load_inline_css():
+    css_path = os.path.join(APP_DIR, "static", "style.css")
+    if os.path.exists(css_path):
+        with open(css_path, "r", encoding="utf-8") as f:
+            return f.read()
+    return ""
+
+app.jinja_env.globals["inline_css"] = load_inline_css()
 @app.before_request
 def csrf_protect():
     if request.method == "POST":
