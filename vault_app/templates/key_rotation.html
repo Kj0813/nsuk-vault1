@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Key Management · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Key Management{% endblock %}
+{% block content %}
+<div class="keys-grid">
+  <div class="key-card">
+    <div class="key-icon green">🔑</div>
+    <h4>Master Key</h4>
+    <p>Derived from admin passphrase via scrypt (NIST SP 800-57). Exists only in RAM.</p>
+  </div>
+  <div class="key-card">
+    <div class="key-icon blue">🔐</div>
+    <h4>Key Encryption Key (KEK)</h4>
+    <p>Wraps all per-record DEKs using AES Key Wrap. Protected by Master Key.</p>
+  </div>
+  <div class="key-card">
+    <div class="key-icon purple">📄</div>
+    <h4>Data Encryption Keys (DEK)</h4>
+    <p>Unique AES-256 key per record. Generated on encrypt, wrapped, never stored plaintext.</p>
+  </div>
+</div>
+
+<div class="form-panel">
+  <h3>Rotate KEK</h3>
+  <p class="text-sm text-muted mb-16">Generates a new KEK, re-wraps all {{ record_count }} existing DEK(s), and updates the Master Key protection. Requires current vault passphrase.</p>
+  <form method="post">
+    <div class="form-group">
+      <label>Current Vault Passphrase</label>
+      <input type="password" name="old_passphrase" required>
+    </div>
+    <div class="form-group">
+      <label>New Vault Passphrase (min 12 chars)</label>
+      <input type="password" name="new_passphrase" required minlength="12">
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:auto">Rotate Keys</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h3>Key Hierarchy Summary</h3>
+  <p class="text-sm text-muted">
+    Master Key (scrypt) → wraps KEK → KEK wraps each DEK → DEK encrypts record payload with AES-256-GCM.<br>
+    This envelope encryption design means a stolen database cannot be decrypted without the administrator passphrase.
+  </p>
+</div>
+{% endblock %}

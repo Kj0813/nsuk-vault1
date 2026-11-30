@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Users & Roles · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Users & Role Management{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>Users &amp; Role-Based Access Control</h2>
+</div>
+
+<div class="form-panel">
+  <h3>Provision New User Account &amp; Isolated Key Bundle</h3>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label>Username (min 3 characters)</label>
+      <input type="text" name="username" placeholder="e.g. subject_amina" required minlength="3">
+    </div>
+    <div class="form-group">
+      <label>Role</label>
+      <select name="role" required>
+        {% for role in roles %}
+        <option value="{{ role }}">{{ role }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Account Login Password (min 10 characters)</label>
+      <input type="password" name="password" placeholder="Login authentication password" required minlength="10">
+    </div>
+    <div class="form-group">
+      <label>User's Personal Vault Passphrase (min 12 characters)</label>
+      <input type="password" name="user_passphrase" placeholder="Derives this user's isolated KEK" required minlength="12">
+    </div>
+    <div class="form-group">
+      <label>Your Security Administrator Vault Passphrase</label>
+      <input type="password" name="admin_passphrase" placeholder="Required to wrap escrow recovery key" required>
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:auto">Create User &amp; Generate Key Bundle</button>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Username</th><th>Assigned Role</th><th>Key Isolation</th></tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td><span class="role-badge">{{ u.role }}</span></td>
+        <td><span class="badge badge-encrypted">Isolated User KEK + Escrow</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

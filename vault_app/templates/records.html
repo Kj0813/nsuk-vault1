@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Personal Records · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Personal Data Records{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>Personal Data Records</h2>
+  {% if session.role in ['Data Subject', 'Authorised Staff', 'Security Administrator'] %}
+  <button class="btn btn-primary btn-sm" onclick="document.getElementById('add-form').style.display='block'" style="width:auto">+ Add New Record</button>
+  <button type="button" id="toggle-add-btn" class="btn btn-primary btn-sm" style="width:auto">+ Add New Record</button>
+  {% endif %}
+</div>
+
+<div id="add-form" class="form-panel" style="display:none">
+  <h3>Encrypt &amp; Store New Record</h3>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label>Record Label / Name</label>
+      <input type="text" name="label" placeholder="e.g. John Doe - Identity Document" required>
+    </div>
+    <div class="form-group">
+      <label>Personal Data (will be encrypted with AES-256-GCM)</label>
+      <textarea name="personal_data" rows="4" placeholder="Enter synthetic personal data only..." required></textarea>
+    </div>
+    <div class="form-group">
+      <label>Your Personal Vault Passphrase</label>
+      <input type="password" name="vault_passphrase" placeholder="Unwraps your isolated user KEK" required>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button type="submit" class="btn btn-primary" style="width:auto">Encrypt &amp; Save</button>
+      <button type="button" class="btn btn-secondary" style="width:auto" onclick="document.getElementById('add-form').style.display='none'">Cancel</button>
+    </div>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Label / Name</th>
+        <th>Created</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+      <tr>
+        <td>{{ r.id }}</td>
+        <td>{{ r.label }}</td>
+        <td class="text-muted">{{ r.created_at[:19] if r.created_at else '' }}</td>
+        <td><span class="badge badge-encrypted">AES-256-GCM</span></td>
+        <td>
+          <div class="actions" style="display:flex;gap:6px;align-items:center">
+            <form method="post" action="{{ url_for('view_record', record_id=r.id) }}" style="display:inline" onsubmit="return promptPassphrase(this, {{ 'true' if r.owner_id == session.user_id else 'false' }})">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="vault_passphrase" value="">
+              <button type="submit" class="btn btn-secondary btn-sm" style="width:auto" title="Decrypt & View">Decrypt</button>
+            </form>
+            {% if session.role == 'Security Administrator' or r.owner_id == session.user_id %}
+            <form method="post" action="{{ url_for('delete_record', record_id=r.id) }}" style="display:inline" onsubmit="return confirm('Execute NDPA 2023 Right to Erasure (Crypto-Shredding)? This overwrites the wrapped DEK and ciphertext with random bytes before deletion.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm" style="width:auto;background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(239,68,68,0.35)" title="NDPA Right to Erasure">Crypto-Shred</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="5" class="empty-state">No encrypted records yet. Add one to demonstrate field-level encryption.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-sm text-muted mt-16">Showing {{ records|length }} record(s). Protected by per-user KEK isolation and NDPA 2023 cryptographic erasure.</p>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var btn = document.getElementById('toggle-add-btn');
+  var form = document.getElementById('add-form');
+  if (btn && form) {
+    btn.addEventListener('click', function() {
+      form.style.display = (form.style.display === 'none' || form.style.display === '') ? 'block' : 'none';
+    });
+  }
+});
+</script>
+{% endblock %}

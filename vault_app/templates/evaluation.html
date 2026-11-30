@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Evaluation · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Evaluation & Security Testing{% endblock %}
+{% block content %}
+<div class="page-header" style="margin-bottom:14px">
+  <div class="tabs" style="margin-bottom:0">
+    <a href="{{ url_for('evaluation') }}" class="active">Encryption Benchmark</a>
+    <form method="post" action="{{ url_for('security_checks') }}" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Security Tests</button>
+    </form>
+  </div>
+  <a href="{{ url_for('export_benchmarks') }}" class="btn btn-secondary btn-sm" style="width:auto">Export Benchmarks (.CSV)</a>
+</div>
+
+<div class="two-col">
+  <div class="panel">
+    <h3>Benchmark Results</h3>
+    {% if results %}
+    <div class="bench-chart">
+      {% set max_ms = results|map(attribute='avg_ms')|max or 1 %}
+      {% for r in results[:3] %}
+      <div class="bench-bar-col">
+        <span class="ms">{{ '%.2f'|format(r.avg_ms) }} ms</span>
+        <div class="bench-bar {{ loop.cycle('blue','green','purple') }}" style="height:{{ [(r.avg_ms / max_ms * 140)|int, 12]|max }}px"></div>
+        <span class="name">{{ r.algorithm }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <table style="margin-top:12px">
+      <thead><tr><th>Algorithm</th><th>Runs</th><th>Avg (ms)</th><th>Median</th><th>Throughput</th></tr></thead>
+      <tbody>
+        {% for r in results %}
+        <tr>
+          <td>{{ r.algorithm }}</td>
+          <td>{{ r.runs }}</td>
+          <td>{{ '%.2f'|format(r.avg_ms) }}</td>
+          <td>{{ '%.2f'|format(r.median_ms) }}</td>
+          <td>{{ '%.1f'|format(r.throughput_mbps) }} MB/s</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <p>No benchmark data yet. Run a timed evaluation below.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h3>Run New Benchmark</h3>
+    <p class="text-sm text-muted mb-16">Measures encrypt + decrypt latency for AES-256-GCM, AES-128-GCM and ChaCha20-Poly1305 on this machine using synthetic payload.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label>Number of runs (5–100)</label>
+        <input type="number" name="runs" value="30" min="5" max="100">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:auto">Run Benchmark</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

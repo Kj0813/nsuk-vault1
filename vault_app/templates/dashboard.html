@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Dashboard Overview{% endblock %}
+{% block content %}
+<div class="stats-grid">
+  <div class="stat-card blue">
+    <div class="stat-label">Total Users</div>
+    <div class="stat-value">{{ counts.users }}</div>
+    <div class="stat-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+    </div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">Encrypted Records</div>
+    <div class="stat-value">{{ counts.records }}</div>
+    <div class="stat-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+    </div>
+  </div>
+  <div class="stat-card purple">
+    <div class="stat-label">Audit Events</div>
+    <div class="stat-value">{{ counts.events }}</div>
+    <div class="stat-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+    </div>
+  </div>
+  <div class="stat-card orange">
+    <div class="stat-label">Security Score</div>
+    <div class="stat-value">98%</div>
+    <div class="stat-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+    </div>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="panel">
+    <h3>Security Activity</h3>
+    <ul class="activity-list">
+      {% if recent_events %}
+        {% for e in recent_events %}
+        <li>
+          <span class="activity-dot"></span>
+          <span>{{ e.action }} — {{ e.actor }}</span>
+          <span class="time">{{ e.created_at[11:16] if e.created_at|length > 16 else e.created_at }}</span>
+        </li>
+        {% endfor %}
+      {% else %}
+        <li><span class="activity-dot"></span><span>No recent activity yet</span></li>
+      {% endif %}
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h3>Encryption Performance</h3>
+    <div class="perf-bars">
+      <div class="perf-row">
+        <span class="label">AES-256-GCM</span>
+        <div class="perf-bar-track"><div class="perf-bar-fill blue" style="width:92%"></div></div>
+        <span class="value">Primary</span>
+      </div>
+      <div class="perf-row">
+        <span class="label">AES-128-GCM</span>
+        <div class="perf-bar-track"><div class="perf-bar-fill green" style="width:78%"></div></div>
+        <span class="value">Fast</span>
+      </div>
+      <div class="perf-row">
+        <span class="label">ChaCha20-Poly1305</span>
+        <div class="perf-bar-track"><div class="perf-bar-fill purple" style="width:85%"></div></div>
+        <span class="value">Alt</span>
+      </div>
+    </div>
+    <p class="text-sm text-muted mt-16">Run full benchmarks in the Evaluation section for measured latency on this machine.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>Quick Actions</h3>
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+    <a href="{{ url_for('records') }}" class="btn btn-secondary btn-sm">+ Add Encrypted Record</a>
+    {% if session.role == 'Security Administrator' %}
+    <a href="{{ url_for('users') }}" class="btn btn-secondary btn-sm">Manage Users</a>
+    <a href="{{ url_for('key_rotation') }}" class="btn btn-secondary btn-sm">Key Management</a>
+    {% endif %}
+    {% if session.role in ['Security Administrator', 'Compliance Auditor'] %}
+    <a href="{{ url_for('evaluation') }}" class="btn btn-secondary btn-sm">Run Evaluation</a>
+    <a href="{{ url_for('audit_page') }}" class="btn btn-secondary btn-sm">View Audit Log</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

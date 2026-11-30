@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Consent Centre · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Consent Centre{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>Consent Management</h2>
+</div>
+
+<div class="form-panel">
+  <h3>Record Consent Decision</h3>
+  <form method="post">
+    <div class="form-group">
+      <label>Processing Purpose</label>
+      <input type="text" name="purpose" placeholder="e.g. Medical records processing for treatment" required>
+    </div>
+    <div class="form-group">
+      <label>Decision</label>
+      <select name="granted">
+        <option value="yes">Grant consent</option>
+        <option value="no">Withdraw consent</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:auto">Record Decision</button>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>User</th><th>Purpose</th><th>Status</th><th>Date</th></tr>
+    </thead>
+    <tbody>
+      {% for c in consents %}
+      <tr>
+        <td>{{ c.username }}</td>
+        <td>{{ c.purpose }}</td>
+        <td>
+          {% if c.granted %}
+            <span class="badge badge-success">Granted</span>
+          {% else %}
+            <span class="badge" style="background:rgba(239,68,68,0.15);color:#f87171">Withdrawn</span>
+          {% endif %}
+        </td>
+        <td class="text-muted">{{ c.created_at[:19] if c.created_at else '' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="empty-state">No consent records yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Audit Logs{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Append-Only Audit Trail</h2>
+    <p class="text-sm text-muted" style="margin-top:4px">
+      SHA-256 Hash-Chain Status:
+      {% if chain_valid %}
+        <span class="badge badge-success">VERIFIED INTACT</span>
+      {% else %}
+        <span class="badge" style="background:rgba(239,68,68,0.18);color:#f87171">TAMPERED</span>
+      {% endif %}
+    </p>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <form method="post" action="{{ url_for('simulate_breach') }}" style="margin:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-sm" style="width:auto;background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(239,68,68,0.35)">Simulate Tamper / Breach (GAID 72h)</button>
+    </form>
+    <a href="{{ url_for('export_audit') }}" class="btn btn-secondary btn-sm" style="width:auto">Export Audit CSV</a>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Actor</th><th>Action</th><th>Detail</th><th>SHA-256 Entry Hash</th><th>Timestamp (UTC)</th></tr>
+    </thead>
+    <tbody>
+      {% for e in events %}
+      <tr>
+        <td>{{ e.id }}</td>
+        <td>{{ e.actor }}</td>
+        <td><span class="badge badge-encrypted">{{ e.action }}</span></td>
+        <td class="text-muted">{{ e.detail }}</td>
+        <td class="text-muted" style="font-family:monospace;font-size:12px" title="{{ e.entry_hash }}">{{ e.entry_hash[:12] }}...</td>
+        <td class="text-muted">{{ e.created_at[:19] if e.created_at else '' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty-state">No audit events yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-sm text-muted mt-16">Showing latest {{ events|length }} events. Protected by SQLite triggers and SHA-256 hash chaining.</p>
+{% endblock %}

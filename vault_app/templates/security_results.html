@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Security Checks · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Security Test Results{% endblock %}
+{% block content %}
+<div class="panel" style="max-width:560px">
+  <h3>Security Checks</h3>
+  <ul class="checks-list">
+    {% for name, ok in checks %}
+    <li>
+      {% if ok %}
+        <span class="check-ok">✓</span>
+      {% else %}
+        <span class="check-fail">✗</span>
+      {% endif %}
+      {{ name }}
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if passed == checks|length %}
+  <div class="pass-banner">
+    <span>✓</span> All Tests Passed — Your data is secure and compliant with best practices.
+  </div>
+  {% else %}
+  <div class="flash error mt-16">{{ passed }}/{{ checks|length }} checks passed. Review failed items.</div>
+  {% endif %}
+
+  <a href="{{ url_for('evaluation') }}" class="btn btn-secondary btn-sm mt-16" style="width:auto">← Back to Evaluation</a>
+</div>
+{% endblock %}

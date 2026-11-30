@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}View Record · Encrypted Personal Data Vault{% endblock %}
+{% block page_name %}Decrypted Record{% endblock %}
+{% block content %}
+<div class="panel" style="max-width:640px">
+  <h3>🔓 Decrypted: {{ label }}</h3>
+  <div style="background:var(--bg-main);border:1px solid var(--border);border-radius:8px;padding:16px;margin:16px 0;white-space:pre-wrap;font-family:monospace;font-size:13px">{{ plaintext }}</div>
+  <p class="text-sm text-muted">This plaintext was recovered in memory only after successful AES-GCM authentication. It is not written back to the database.</p>
+  <a href="{{ url_for('records') }}" class="btn btn-secondary btn-sm mt-16" style="width:auto">← Back to Records</a>
+</div>
+{% endblock %}
